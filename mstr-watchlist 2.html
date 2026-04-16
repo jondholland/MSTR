@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MSTR · Active Recycler</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+:root {
+  --bg: #0a0f0a;
+  --card: #111611;
+  --card2: #141a14;
+  --border: #1e281e;
+  --border2: #243024;
+  --green: #4ade80;
+  --green-dim: #22c55e;
+  --green-muted: #166534;
+  --amber: #fbbf24;
+  --amber-dim: #d97706;
+  --red: #f87171;
+  --red-dim: #dc2626;
+  --text: #f0faf0;
+  --text-2: #a3c4a3;
+  --text-3: #5a7a5a;
+  --text-4: #2e4a2e;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  padding: 0 0 4rem;
+}
+
+/* ── HEADER ─────────────────────────────── */
+.header {
+  padding: 1.5rem 1.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.logo {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.record-badge {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  color: var(--green);
+  background: rgba(74,222,128,0.08);
+  border: 1px solid rgba(74,222,128,0.2);
+  padding: 0.25rem 0.6rem;
+  border-radius: 2px;
+}
+
+.price-block {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.price-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.70rem;
+  letter-spacing: 0.2em;
+  color: var(--text-3);
+  text-transform: uppercase;
+  margin-bottom: 0.3rem;
+}
+
+#price-display {
+  font-family: 'DM Mono', monospace;
+  font-size: 3.2rem;
+  font-weight: 500;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  cursor: text;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+
+#price-display:focus { outline: none; border-bottom-color: var(--green); }
+
+.price-sub {
+  font-size: 0.65rem;
+  color: var(--text-3);
+  margin-top: 0.4rem;
+  font-family: 'DM Mono', monospace;
+}
+
+/* ── STRIKE CHIPS ─────────────────────── */
+.strike-chips {
+  display: flex;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--border);
+}
+.strike-chips::-webkit-scrollbar { display: none; }
+
+.chip {
+  flex-shrink: 0;
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+  text-align: center;
+  min-width: 72px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  transition: all 0.15s;
+}
+.chip.safe { border-color: var(--border2); }
+.chip.warn { border-color: rgba(251,191,36,0.3); background: rgba(251,191,36,0.04); }
+.chip.danger { border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.06); }
+
+.chip-strike {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--text-3);
+  margin-bottom: 0.2rem;
+  letter-spacing: 0.05em;
+}
+.chip-gap {
+  font-family: 'DM Mono', monospace;
+  font-size: 1.1rem;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.chip-gap.safe { color: var(--green); }
+.chip-gap.warn { color: var(--amber); }
+.chip-gap.danger { color: var(--red); }
+.chip-pct {
+  font-size: 0.70rem;
+  color: var(--text-3);
+  margin-top: 0.1rem;
+}
+
+/* ── SECTION HEADERS ─────────────────── */
+.section-header {
+  padding: 1.2rem 1.25rem 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.section-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.section-title {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.70rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.section-count {
+  margin-left: auto;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.70rem;
+  color: var(--text-4);
+}
+
+/* ── ACTIVE CARD ─────────────────────── */
+.active-card {
+  margin: 0 1rem 0.75rem;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border2);
+  background: var(--card);
+}
+
+.active-card.alert { border-color: rgba(248,113,113,0.5); }
+.active-card.watching { border-color: rgba(251,191,36,0.3); }
+.active-card.calm { border-color: var(--border2); }
+
+.active-top {
+  padding: 1rem 1.1rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.active-symbol-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.75rem;
+}
+
+.active-symbol {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.status-pill {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  padding: 0.18rem 0.5rem;
+  border-radius: 2px;
+  text-transform: uppercase;
+}
+.pill-alert { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+.pill-watch { background: rgba(251,191,36,0.1); color: var(--amber); border: 1px solid rgba(251,191,36,0.25); }
+.pill-calm  { background: rgba(74,222,128,0.08); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+
+/* Metrics grid */
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 0;
+}
+
+.metric {
+  padding: 0.7rem 0.5rem;
+  text-align: center;
+  border-right: 1px solid var(--border);
+}
+.metric:last-child { border-right: none; }
+
+.metric-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.3rem;
+}
+.metric-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.metric-sub {
+  font-size: 0.5rem;
+  color: var(--text-3);
+  margin-top: 0.2rem;
+}
+
+/* Decay bar */
+.decay-section {
+  padding: 0.85rem 1.1rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.decay-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.45rem;
+}
+
+.decay-pct {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.decay-note {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+
+.bar-outer {
+  width: 100%;
+  height: 6px;
+  background: var(--border2);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.bar-inner {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+.bar-marker {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  background: var(--amber);
+  opacity: 0.5;
+}
+
+/* Action box */
+.action-box {
+  padding: 0.85rem 1.1rem;
+}
+
+.action-title {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+
+.action-step {
+  font-size: 0.72rem;
+  color: var(--text-2);
+  line-height: 2;
+  padding-left: 0.1rem;
+}
+
+.action-step strong {
+  color: var(--amber);
+  font-weight: 500;
+}
+
+/* Delta warning */
+.delta-alert {
+  margin: 0 1rem 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  background: rgba(248,113,113,0.08);
+  border: 1px solid rgba(248,113,113,0.3);
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--red);
+  letter-spacing: 0.03em;
+}
+
+.delta-warn-amber {
+  margin: 0 1rem 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  background: rgba(251,191,36,0.06);
+  border: 1px solid rgba(251,191,36,0.25);
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--amber);
+  letter-spacing: 0.03em;
+}
+
+/* ── WATCHING CARDS ──────────────────── */
+.watch-card {
+  margin: 0 1rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.watch-top {
+  padding: 0.85rem 1rem 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.65rem;
+}
+
+.watch-symbol {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.watch-dist {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+.watch-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  padding: 0 1rem 0.75rem;
+  gap: 0.5rem;
+}
+
+.wm {
+  text-align: center;
+}
+
+.wm-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.2rem;
+}
+
+.wm-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.wm-sub {
+  font-size: 0.64rem;
+  color: var(--text-3);
+  margin-top: 0.12rem;
+}
+
+/* Promote strip */
+.promote-strip {
+  padding: 0.55rem 1rem;
+  background: rgba(251,191,36,0.04);
+  border-top: 1px solid rgba(251,191,36,0.12);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.promote-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--amber-dim);
+  letter-spacing: 0.05em;
+}
+
+.promote-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--amber);
+  font-weight: 500;
+}
+
+/* Watch decay bar */
+.watch-bar-wrap {
+  padding: 0 1rem 0.75rem;
+}
+.watch-bar-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.3rem;
+}
+.watch-bar-pct {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.watch-bar-note {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--text-3);
+}
+
+/* ── PERFORMANCE ─────────────────────── */
+.perf-block {
+  margin: 0.5rem 1rem 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.perf-header {
+  padding: 0.85rem 1rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.perf-title {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.70rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.perf-net {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--green);
+  font-weight: 500;
+}
+
+.perf-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.perf-item {
+  padding: 0.75rem 0.5rem;
+  text-align: center;
+  border-right: 1px solid var(--border);
+}
+.perf-item:last-child { border-right: none; }
+
+.perf-supporting {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.68rem;
+  color: var(--text-3);
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.perf-supporting strong {
+  color: var(--text-2, #a0a89a);
+  font-weight: 500;
+}
+
+.perf-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 0.25rem;
+}
+
+.perf-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--green);
+  line-height: 1;
+}
+
+.perf-sub {
+  font-size: 0.64rem;
+  color: var(--text-3);
+  margin-top: 0.15rem;
+}
+
+.perf-note {
+  padding: 0.55rem 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+/* ── FOOTER ──────────────────────────── */
+.footer {
+  padding: 1.2rem 1.25rem 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.footer-btn {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 0.4rem 0.85rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.footer-ts {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--text-4);
+}
+
+/* Colors */
+.c-green { color: var(--green); }
+.c-amber { color: var(--amber); }
+.c-red   { color: var(--red); }
+.c-white { color: var(--text); }
+.c-dim   { color: var(--text-3); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="logo">Active Recycler 50/10</div>
+    </div>
+    <div class="record-badge" id="record-badge">29W · 1L</div>
+  </div>
+  <div class="price-label">MSTR — tap to edit</div>
+  <div contenteditable="true" id="price-display" inputmode="decimal">145.06</div>
+  <div class="price-sub" id="price-sub">Day 60 · Apr 16, 2026 · 1:49pm ET</div>
+</div>
+
+<!-- STRIKE CHIPS -->
+<div class="strike-chips" id="strike-chips"></div>
+
+<!-- ACTIVE -->
+<div class="section-header">
+  <div class="section-dot" style="background:var(--amber)"></div>
+  <div class="section-title">Active — 50% GTC</div>
+</div>
+<div id="active-slot"></div>
+
+<!-- WATCHING -->
+<div class="section-header">
+  <div class="section-dot" style="background:var(--green-muted)"></div>
+  <div class="section-title">Watching</div>
+  <div class="section-count" id="watch-count"></div>
+</div>
+<div id="watch-list"></div>
+
+<!-- PERFORMANCE -->
+<div class="section-header">
+  <div class="section-dot" style="background:var(--text-4)"></div>
+  <div class="section-title">Strategy Performance</div>
+</div>
+<div class="perf-block">
+  <div class="perf-header">
+    <div class="perf-title" id="perf-title">60 Days · 1,244 Shares</div>
+    <div class="perf-net" id="perf-net">$10,092 created</div>
+  </div>
+  <div class="perf-grid">
+    <div class="perf-item">
+      <div class="perf-label">Tax-Adj Equiv</div>
+      <div class="perf-val" id="perf-tax-adj">$7,300</div>
+      <div class="perf-sub">gross-up 28.5%/mo</div>
+    </div>
+    <div class="perf-item">
+      <div class="perf-label">% of FAA Pay</div>
+      <div class="perf-val" id="perf-faa-pct">55%</div>
+      <div class="perf-sub">$13,173/mo FAA</div>
+    </div>
+  </div>
+  <div class="perf-supporting">
+    <span>Locked Cash <strong id="perf-locked">$2,022</strong></span>
+    <span>·</span>
+    <span>Share Value <strong id="perf-share-val">$8,070</strong> (56 shares × price)</span>
+  </div>
+  <div class="perf-note" id="perf-note">FAA: $76/hr · 2,080 hrs/yr · $13,173/mo · Strategy $5,220/mo → $7,300/mo tax-adj (55% of FAA · 96 hrs equiv)</div>
+</div>
+
+<div class="footer">
+  <button class="footer-btn" onclick="stampTime()">Mark updated now</button>
+  <div class="footer-ts" id="footer-ts">Apr 16, 2026 · 1:49 PM ET</div>
+</div>
+
+<script>
+// ── POSITIONS ─────────────────────────────────────────────────────
+const positions = [
+  {
+    schwab:    'MSTR 5/8/26 165 C',
+    strike:    165, contracts: 3,
+    soldPrice: 2.17, livePrice: 3.20, delta: 0.2423,
+    gtc50: 1.09, gtc10: 0.217,
+    isNearest: true, color: '#f87171',
+  },
+  {
+    schwab:    'MSTR 5/8/26 170 C',
+    strike:    170, contracts: 3,
+    soldPrice: 1.74, livePrice: 2.43, delta: 0.1935,
+    gtc50: 0.87, gtc10: 0.174,
+    isNearest: false, color: '#60a5fa',
+  },
+  {
+    schwab:    'MSTR 5/15/26 170 C',
+    strike:    170, contracts: 3,
+    soldPrice: 2.45, livePrice: 3.475, delta: 0.2325,
+    gtc50: 1.225, gtc10: 0.245,
+    isNearest: false, color: '#4ade80',
+  },
+  {
+    schwab:    'MSTR 5/15/26 175 C',
+    strike:    175, contracts: 3,
+    soldPrice: 2.03, livePrice: 2.75, delta: 0.1927,
+    gtc50: 1.015, gtc10: 0.203,
+    isNearest: false, color: '#a78bfa',
+  },
+];
+
+// ── STRATEGY SHARES ──────────────────────────────────────────────
+const TOTAL_SHARES = 1244;
+const BASELINE_SHARES = 1128;
+const DEPOSIT_SHARES = 60;
+const STRATEGY_SHARES = TOTAL_SHARES - BASELINE_SHARES - DEPOSIT_SHARES; // 56 earned
+
+// ── HELPERS ───────────────────────────────────────────────────────
+function decay(p) { return Math.round((1 - p.livePrice / p.soldPrice) * 100); }
+function mstrPrice() { return parseFloat(document.getElementById('price-display').innerText.replace(/[^0-9.]/g,'')) || 120.02; }
+function shares(p, m) { return Math.ceil((p.gtc50 * p.contracts * 100) / m); }
+
+function deltaColor(d) {
+  if (d >= 0.30) return 'var(--red)';
+  if (d >= 0.25) return 'var(--amber)';
+  return 'var(--green)';
+}
+
+function deltaWarnHTML(p) {
+  if (p.delta >= 0.30) return `<div class="delta-alert">🔴 Delta ${p.delta.toFixed(3)} — CLOSE TODAY · DELTA RULE TRIGGERED</div>`;
+  if (p.delta >= 0.25) return `<div class="delta-warn-amber">⚠ Delta ${p.delta.toFixed(3)} — approaching 0.30 trigger</div>`;
+  return '';
+}
+
+// ── RENDER ────────────────────────────────────────────────────────
+function render() {
+  const m = mstrPrice();
+
+  // Live strategy shares value
+  const LOCKED_CASH = 2022;
+  const FAA_MONTHLY = 13173;
+  const TAX_RATE = 0.285;
+  const WEEKLY_RATE = 860; // steady-state gross weekly premium
+
+  const shareVal = STRATEGY_SHARES * m;
+  const totalCreated = LOCKED_CASH + shareVal;
+  const monthlyPace = WEEKLY_RATE * 4.33;
+  const taxAdj = monthlyPace / (1 - TAX_RATE);
+  const faaPct = Math.round((taxAdj / FAA_MONTHLY) * 100);
+  const hrsEquiv = Math.round(taxAdj / 76);
+
+  document.getElementById('perf-net').textContent = `$${Math.round(totalCreated).toLocaleString()} created`;
+  document.getElementById('perf-share-val').textContent = `$${Math.round(shareVal).toLocaleString()}`;
+  document.getElementById('perf-tax-adj').textContent = `$${Math.round(taxAdj).toLocaleString()}`;
+  document.getElementById('perf-faa-pct').textContent = `${faaPct}%`;
+  document.getElementById('perf-note').textContent = `FAA: $76/hr · 2,080 hrs/yr · $${FAA_MONTHLY.toLocaleString()}/mo · Strategy $${Math.round(monthlyPace).toLocaleString()}/mo → $${Math.round(taxAdj).toLocaleString()}/mo tax-adj (${faaPct}% of FAA · ${hrsEquiv} hrs equiv)`;
+
+  // Strike chips
+  const strikes = [...new Set(positions.map(p=>p.strike))].sort((a,b)=>a-b);
+  document.getElementById('strike-chips').innerHTML = strikes.map(s => {
+    const gap = s - m, pct = (gap/m*100);
+    const cls = gap < 10 ? 'danger' : gap < 20 ? 'warn' : 'safe';
+    return `<div class="chip ${cls}">
+      <div class="chip-strike">$${s}</div>
+      <div class="chip-gap ${cls}">$${gap.toFixed(0)}</div>
+      <div class="chip-pct">${pct.toFixed(1)}%</div>
+    </div>`;
+  }).join('');
+
+  // Active card
+  const active = positions.find(p=>p.isNearest);
+  const ad = decay(active);
+  const adColor = ad >= 45 ? 'var(--red)' : ad >= 30 ? 'var(--amber)' : 'var(--green)';
+  const cardClass = ad >= 45 ? 'alert' : ad >= 30 ? 'watching' : 'calm';
+  const pillClass = ad >= 45 ? 'pill-alert' : ad >= 30 ? 'pill-watch' : 'pill-calm';
+  const pillText = ad >= 45 ? 'BTC NOW' : 'MONITORING';
+  const dist = active.strike - m;
+  const sh = shares(active, m);
+
+  const actionHTML = ad >= 45
+    ? `<div class="action-box">
+        <div class="action-title" style="color:var(--red)">→ Required Action</div>
+        <div class="action-step">1. BTC 3× <strong>${active.schwab}</strong></div>
+        <div class="action-step">2. Sell <strong>${sh} shares</strong> @ market to cover</div>
+        <div class="action-step">3. STO fresh position immediately after</div>
+        <div class="action-step">4. Promote next most-decayed to <strong>50% GTC</strong></div>
+      </div>`
+    : `<div class="action-box">
+        <div class="action-title" style="color:var(--text-3)">→ GTC Active — No Action Needed</div>
+        <div class="action-step">Auto-closes at <strong>$${active.gtc50.toFixed(2)}</strong> · ${sh} shares covers manual BTC</div>
+        <div class="action-step">After close: STO fresh, promote next to 50% GTC</div>
+      </div>`;
+
+  document.getElementById('active-slot').innerHTML = `
+    ${deltaWarnHTML(active)}
+    <div class="active-card ${cardClass}">
+      <div class="active-top">
+        <div class="active-symbol-row">
+          <div class="active-symbol">${active.schwab}</div>
+          <div class="status-pill ${pillClass}">${pillText}</div>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Live</div>
+            <div class="metric-val c-white">$${active.livePrice.toFixed(2)}</div>
+            <div class="metric-sub">sold $${active.soldPrice.toFixed(2)}</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">GTC</div>
+            <div class="metric-val c-amber">$${active.gtc50.toFixed(2)}</div>
+            <div class="metric-sub">50% auto</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Delta</div>
+            <div class="metric-val" style="color:${deltaColor(active.delta)}">${active.delta.toFixed(3)}</div>
+            <div class="metric-sub">close ≥0.30</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">To Strike</div>
+            <div class="metric-val" style="color:${dist<10?'var(--red)':dist<20?'var(--amber)':'var(--green)'}">$${dist.toFixed(0)}</div>
+            <div class="metric-sub">${dist<10?'⚠ close':'away'}</div>
+          </div>
+        </div>
+      </div>
+      <div class="decay-section">
+        <div class="decay-row">
+          <span class="decay-pct" style="color:${ad<0?'var(--red)':adColor}">${ad<0?Math.abs(ad)+'% underwater':ad+'% decayed'}</span>
+          <span class="decay-note">${ad<0?'waiting for price to fall':'GTC at $'+active.gtc50.toFixed(2)+' · '+(50-ad)+'% remaining'}</span>
+        </div>
+        <div class="bar-outer">
+          <div class="bar-inner" style="width:${ad<0?0:Math.min(ad,100)}%;background:${adColor}"></div>
+          <div class="bar-marker"></div>
+        </div>
+      </div>
+      ${actionHTML}
+    </div>`;
+
+  // Watching cards
+  const others = positions.filter(p=>!p.isNearest)
+    .map(p=>({...p,d:decay(p)}))
+    .sort((a,b)=>b.d-a.d);
+
+  document.getElementById('watch-count').textContent = others.length + ' positions';
+
+  document.getElementById('watch-list').innerHTML = others.map(p => {
+    const dist2 = p.strike - m;
+    const dc = p.d >= 40 ? 'var(--amber)' : p.d >= 20 ? 'var(--green)' : 'var(--text-3)';
+    const sh2 = shares(p, m);
+    return `
+      ${deltaWarnHTML(p)}
+      <div class="watch-card">
+        <div class="watch-top">
+          <div class="watch-symbol">${p.schwab}</div>
+          <div class="watch-dist" style="color:${dist2<10?'var(--red)':dist2<20?'var(--amber)':'var(--text-3)'}">$${dist2.toFixed(0)} to strike</div>
+        </div>
+        <div class="watch-metrics">
+          <div class="wm">
+            <div class="wm-label">Live</div>
+            <div class="wm-val c-white">$${p.livePrice.toFixed(2)}</div>
+            <div class="wm-sub">sold $${p.soldPrice.toFixed(2)}</div>
+          </div>
+          <div class="wm">
+            <div class="wm-label">Decayed</div>
+            <div class="wm-val" style="color:${p.d<0?'var(--red)':dc}">${p.d<0?Math.abs(p.d)+'%':p.d+'%'}</div>
+            <div class="wm-sub">${p.d<0?'underwater':(50-p.d)+'% to GTC'}</div>
+          </div>
+          <div class="wm">
+            <div class="wm-label">Delta</div>
+            <div class="wm-val" style="color:${deltaColor(p.delta)}">${p.delta.toFixed(3)}</div>
+            <div class="wm-sub">close ≥0.30</div>
+          </div>
+          <div class="wm">
+            <div class="wm-label">Shares</div>
+            <div class="wm-val c-amber">${sh2}</div>
+            <div class="wm-sub">to cover</div>
+          </div>
+        </div>
+        <div class="watch-bar-wrap">
+          <div class="watch-bar-row">
+            <span class="watch-bar-pct" style="color:${p.d<0?'var(--red)':dc}">${p.d<0?Math.abs(p.d)+'% underwater':p.d+'% decayed'}</span>
+            <span class="watch-bar-note">${p.d<0?'waiting for price to fall':'promote GTC → $'+p.gtc50.toFixed(3)}</span>
+          </div>
+          <div class="bar-outer">
+            <div class="bar-inner" style="width:${p.d<0?0:Math.min(Math.max(p.d,0),100)}%;background:${p.d>=40?'var(--amber)':p.color}"></div>
+            <div class="bar-marker"></div>
+          </div>
+        </div>
+        <div class="promote-strip">
+          <div class="promote-label">If promoted → set GTC to:</div>
+          <div class="promote-val">BTC 3× ${p.schwab} @ $${p.gtc50.toFixed(3)}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function stampTime() {
+  const now = new Date();
+  const d = now.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  const t = now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
+  document.getElementById('footer-ts').textContent = `${d} · ${t} ET`;
+}
+
+// Live price editing
+const pd = document.getElementById('price-display');
+pd.addEventListener('input', render);
+pd.addEventListener('keydown', e => { if(e.key==='Enter'){e.preventDefault();pd.blur();} });
+
+render();
+</script>
+</body>
+</html>

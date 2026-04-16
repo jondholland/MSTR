@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSTR Open Positions â€” Live Prices</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0c0f0a;
+  color: #d4d9cc;
+  font-family: 'IBM Plex Mono', monospace;
+  padding: 2rem;
+  min-height: 100vh;
+}
+.page { max-width: 960px; margin: 0 auto; }
+
+.header { margin-bottom: 1.5rem; }
+.eyebrow {
+  font-size: 0.62rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: #5a7a3a;
+  margin-bottom: 0.4rem;
+}
+h1 {
+  font-family: 'Fraunces', serif;
+  font-size: 1.8rem;
+  font-weight: 300;
+  color: #e8ede0;
+  line-height: 1.2;
+}
+h1 em { font-style: italic; color: #8db85a; }
+.subtitle { font-size: 0.68rem; color: #3a4535; margin-top: 0.3rem; }
+
+/* Action banner */
+.action-banner {
+  background: #1a0e06;
+  border: 1px solid #e07030;
+  border-left: 4px solid #e07030;
+  border-radius: 4px;
+  padding: 0.9rem 1.2rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.action-icon { font-size: 1.2rem; flex-shrink: 0; margin-top: 1px; }
+.action-text { font-size: 0.72rem; line-height: 1.7; color: #c09070; }
+.action-text strong { color: #f0a830; }
+.action-text .trade-name { color: #e07030; font-weight: 600; }
+
+/* Tabs */
+.tabs { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+.tab {
+  padding: 0.4rem 0.9rem;
+  border-radius: 3px;
+  border: 1px solid #1e2419;
+  background: #111410;
+  color: #4a5445;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.65rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.04em;
+}
+.tab:hover { border-color: #3a5a2a; color: #8db85a; }
+.tab.active { background: #1a2415; border-color: #8db85a; color: #8db85a; }
+.tab.all.active { background: #111820; border-color: #4a9eff; color: #4a9eff; }
+.tab.urgent { border-color: #e0703066 !important; }
+.tab.urgent.active { background: #1a0e06; border-color: #e07030; color: #e07030; }
+
+/* Chart */
+.chart-wrap {
+  background: #0e1209;
+  border: 1px solid #181e12;
+  border-radius: 4px;
+  padding: 1.5rem 1.5rem 2rem 1.5rem;
+  margin-bottom: 1.2rem;
+}
+canvas { width: 100%; display: block; }
+
+.key-row {
+  display: flex; gap: 1.2rem; flex-wrap: wrap;
+  font-size: 0.6rem; color: #3a4535; margin-top: 0.75rem;
+}
+.key-item { display: flex; align-items: center; gap: 0.4rem; }
+.key-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.key-line { width: 18px; height: 2px; flex-shrink: 0; }
+.key-dash { width: 18px; height: 0; flex-shrink: 0; }
+
+/* Status table */
+.trade-table { width: 100%; border-collapse: collapse; font-size: 0.68rem; margin-bottom: 1.2rem; }
+.trade-table th {
+  text-align: left; padding: 0.5rem 0.75rem;
+  color: #2e3a28; border-bottom: 1px solid #181e12;
+  font-weight: 500; letter-spacing: 0.08em; font-size: 0.58rem; text-transform: uppercase;
+}
+.trade-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid #111410; color: #7a8875; }
+.trade-table tr:hover td { background: #0f1410; }
+.swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.green { color: #8db85a; } .blue { color: #4a9eff; } .orange { color: #f0a830; }
+.red { color: #e07030; } .bold { font-weight: 600; color: #d4d9cc; } .dim { color: #3a4535; }
+
+/* Action badge */
+.badge {
+  display: inline-block; padding: 0.15rem 0.5rem; border-radius: 2px;
+  font-size: 0.6rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.badge-act { background: #e0703022; color: #e07030; border: 1px solid #e0703055; }
+.badge-watch { background: #f0a83018; color: #f0a830; border: 1px solid #f0a83044; }
+.badge-ok { background: #8db85a18; color: #8db85a; border: 1px solid #8db85a33; }
+
+/* Progress bars */
+.progress-wrap { display: flex; align-items: center; gap: 0.5rem; }
+.progress-bar { flex: 1; height: 4px; background: #1a2415; border-radius: 2px; overflow: hidden; min-width: 60px; }
+.progress-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+.progress-pct { font-size: 0.62rem; width: 30px; text-align: right; }
+
+@media (max-width: 640px) {
+  body { padding: 1rem; }
+  .trade-table { font-size: 0.6rem; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="eyebrow">MSTR Covered Calls // Live Schwab Prices Â· Apr 16, 2026</div>
+    <h1>Where your trades <em>actually are</em> right now</h1>
+    <div class="subtitle">MSTR trading at $145.06 · 1,244 shares owned · Cash on hand $1,282.44 · 29W/1L · Day 60</div>
+  </div>
+
+  <!-- Action banner -->
+  <div class="action-banner">
+    <div class="action-icon">&#128065;</div>
+    <div class="action-text">
+      <strong>MONITORING: </strong>
+      All 4 positions opened Apr 14 — only 2 days old. All underwater (MSTR rallied to $145).
+      <span class="trade-name">T29 &middot; 3&times; $165 May 8</span> is nearest with delta 0.2423 — watch closely.
+      <strong>No action until delta hits 0.30.</strong> GTC orders active on all positions.
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab all active" onclick="selectTrade('all')">All 4 Trades</button>
+    <button class="tab" onclick="selectTrade(0)">T29 &middot; 3&times; $165 May 8 &#9733;</button>
+    <button class="tab" onclick="selectTrade(1)">T30 &middot; 3&times; $170 May 8</button>
+    <button class="tab" onclick="selectTrade(2)">T31 &middot; 3&times; $170 May 15</button>
+    <button class="tab" onclick="selectTrade(3)">T32 &middot; 3&times; $175 May 15</button>
+  </div>
+
+    <!-- Chart -->
+  <div class="chart-wrap">
+    <canvas id="mainChart" width="880" height="440"></canvas>
+    <div class="key-row">
+      <div class="key-item"><div class="key-swatch" style="background:#e07030"></div> T29: 3&times; $165 May 8 &#9733; NEAREST</div>
+      <div class="key-item"><div class="key-swatch" style="background:#4a9eff"></div> T30: 3&times; $170 May 8</div>
+      <div class="key-item"><div class="key-swatch" style="background:#4ade80"></div> T31: 3&times; $170 May 15</div>
+      <div class="key-item"><div class="key-swatch" style="background:#a78bfa"></div> T32: 3&times; $175 May 15</div>
+      <div class="key-item"><div class="key-swatch" style="background:#ffffff; width:8px; height:8px; border-radius:0"></div> Live price (Schwab)</div>
+      <div class="key-item"><div class="key-swatch" style="background:#f0a830"></div> Close-early zone</div>
+    </div>
+  </div>
+
+  <!-- Status table -->
+  <table class="trade-table">
+    <thead>
+      <tr>
+        <th>Trade</th>
+        <th>Sold At</th>
+        <th>Live Price</th>
+        <th>BTC Target</th>
+        <th>Gap to BTC</th>
+        <th>Decay Progress</th>
+        <th>Per Share Now</th>
+        <th>Per Share at GTC</th>
+        <th>Total Now</th>
+        <th>Days Left</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="swatch" style="background:#e07030"></span><span class="bold">T29 &middot; 3&times; $165 &#9733;</span></td>
+        <td class="green">$2.17</td>
+        <td class="bold red">$3.20</td>
+        <td class="blue">$1.09</td>
+        <td class="red">&#8722;$1.03 UW</td>
+        <td>
+          <div class="progress-wrap">
+            <div class="progress-bar"><div class="progress-fill" style="width:0%;background:#e07030"></div></div>
+            <div class="progress-pct red">UW</div>
+          </div>
+        </td>
+        <td class="red">Underwater</td>
+        <td class="green">$1.08</td>
+        <td class="red">&#8722;$309</td>
+        <td class="orange">22</td>
+        <td><span class="badge badge-watch">&#128065; Watch</span></td>
+      </tr>
+      <tr>
+        <td><span class="swatch" style="background:#4a9eff"></span><span class="bold">T30 &middot; 3&times; $170</span></td>
+        <td class="green">$1.74</td>
+        <td class="bold red">$2.43</td>
+        <td class="blue">$0.87</td>
+        <td class="red">&#8722;$0.69 UW</td>
+        <td>
+          <div class="progress-wrap">
+            <div class="progress-bar"><div class="progress-fill" style="width:0%;background:#4a9eff"></div></div>
+            <div class="progress-pct red">UW</div>
+          </div>
+        </td>
+        <td class="red">Underwater</td>
+        <td class="green">$0.87</td>
+        <td class="red">&#8722;$207</td>
+        <td>22</td>
+        <td><span class="badge badge-ok">&#10003; On Track</span></td>
+      </tr>
+      <tr>
+        <td><span class="swatch" style="background:#4ade80"></span><span class="bold">T31 &middot; 3&times; $170</span></td>
+        <td class="green">$2.45</td>
+        <td class="bold red">$3.475</td>
+        <td class="blue">$1.225</td>
+        <td class="red">&#8722;$1.025 UW</td>
+        <td>
+          <div class="progress-wrap">
+            <div class="progress-bar"><div class="progress-fill" style="width:0%;background:#4ade80"></div></div>
+            <div class="progress-pct red">UW</div>
+          </div>
+        </td>
+        <td class="red">Underwater</td>
+        <td class="green">$1.225</td>
+        <td class="red">&#8722;$308</td>
+        <td>29</td>
+        <td><span class="badge badge-ok">&#10003; On Track</span></td>
+      </tr>
+      <tr>
+        <td><span class="swatch" style="background:#a78bfa"></span><span class="bold">T32 &middot; 3&times; $175</span></td>
+        <td class="green">$2.03</td>
+        <td class="bold red">$2.75</td>
+        <td class="blue">$1.015</td>
+        <td class="red">&#8722;$0.72 UW</td>
+        <td>
+          <div class="progress-wrap">
+            <div class="progress-bar"><div class="progress-fill" style="width:0%;background:#a78bfa"></div></div>
+            <div class="progress-pct red">UW</div>
+          </div>
+        </td>
+        <td class="red">Underwater</td>
+        <td class="green">$1.015</td>
+        <td class="red">&#8722;$216</td>
+        <td>29</td>
+        <td><span class="badge badge-ok">&#10003; On Track</span></td>
+      </tr>
+      <tr style="border-top:1px solid #2a3525">
+        <td colspan="5" class="bold" style="color:#8db85a;padding-top:0.8rem">All 4 positions underwater · 12 contracts · 1,244 shares · GTC orders active</td>
+        <td colspan="2"></td>
+        <td colspan="3" class="bold orange" style="padding-top:0.8rem">Wait for decay — no action yet</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="font-size:0.62rem;color:#3a4535;margin-bottom:1.2rem;line-height:1.8;">
+    <span style="color:#5a7a3a">Per Share Now</span> = what you keep per share if you close at today's live price (sold price minus live price) &nbsp;Â·&nbsp;
+    <span style="color:#5a7a3a">Per Share at GTC</span> = what you keep per share when GTC fills at 30% target (sold price minus BTC target) &nbsp;Â·&nbsp;
+    T2 closing now at $1.10/share vs waiting for $1.46/share â€” <span style="color:#e07030">the $0.36 difference takes 2+ weeks to crawl there</span>
+  </div>
+
+</div>
+
+<script>
+const trades = [
+  {
+    label: 'T29: 3× $165 May 8 ★NEAREST',
+    shortLabel: 'T29',
+    color: '#e07030',
+    sellPrice: 2.17,
+    livePrice: 3.20,
+    contracts: 3,
+    totalDays: 24,
+    daysElapsed: 2,
+    btcTarget: 1.09,
+    closeZone: 1.30,
+    urgent: false
+  },
+  {
+    label: 'T30: 3× $170 May 8',
+    shortLabel: 'T30',
+    color: '#4a9eff',
+    sellPrice: 1.74,
+    livePrice: 2.43,
+    contracts: 3,
+    totalDays: 24,
+    daysElapsed: 2,
+    btcTarget: 0.87,
+    closeZone: 1.04,
+    urgent: false
+  },
+  {
+    label: 'T31: 3× $170 May 15',
+    shortLabel: 'T31',
+    color: '#4ade80',
+    sellPrice: 2.45,
+    livePrice: 3.475,
+    contracts: 3,
+    totalDays: 31,
+    daysElapsed: 2,
+    btcTarget: 1.225,
+    closeZone: 1.47,
+    urgent: false
+  },
+  {
+    label: 'T32: 3× $175 May 15',
+    shortLabel: 'T32',
+    color: '#a78bfa',
+    sellPrice: 2.03,
+    livePrice: 2.75,
+    contracts: 3,
+    totalDays: 31,
+    daysElapsed: 2,
+    btcTarget: 1.015,
+    closeZone: 1.22,
+    urgent: false
+  }
+];
+
+function decayPrice(sellPrice, totalDays, day) {
+  const t = day / totalDays;
+  return Math.max(sellPrice * Math.pow(1 - t, 1.75), 0.01);
+}
+
+// Find day on curve matching a given price (for live price marker)
+function dayForPrice(sellPrice, totalDays, targetPrice) {
+  for (let d = 0; d <= totalDays; d += 0.05) {
+    if (decayPrice(sellPrice, totalDays, d) <= targetPrice) return d;
+  }
+  return totalDays;
+}
+
+let selectedTrade = 'all';
+
+function selectTrade(idx) {
+  selectedTrade = idx;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.remove('active'));
+  const tabs = document.querySelectorAll('.tab');
+  if (idx === 'all') tabs[0].classList.add('active');
+  else tabs[idx + 1].classList.add('active');
+  drawChart();
+}
+
+function drawChart() {
+  const canvas = document.getElementById('mainChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const PAD = { top: 44, right: 100, bottom: 50, left: 58 };
+  const plotW = W - PAD.left - PAD.right;
+  const plotH = H - PAD.top - PAD.bottom;
+
+  const shown = selectedTrade === 'all' ? trades : [trades[selectedTrade]];
+  const maxDays = Math.max(...shown.map(t => t.totalDays));
+  const maxPrice = Math.max(...shown.map(t => t.sellPrice)) * 1.1;
+
+  const xScale = d => PAD.left + (d / maxDays) * plotW;
+  const yScale = p => PAD.top + plotH - (p / maxPrice) * plotH;
+
+  // Background
+  ctx.fillStyle = '#0e1209';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.save();
+  ctx.strokeStyle = '#131a0d';
+  ctx.lineWidth = 1;
+  [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5].forEach(p => {
+    if (p > maxPrice) return;
+    ctx.beginPath(); ctx.moveTo(PAD.left, yScale(p)); ctx.lineTo(PAD.left + plotW, yScale(p)); ctx.stroke();
+  });
+  for (let d = 0; d <= maxDays; d += 5) {
+    ctx.beginPath(); ctx.moveTo(xScale(d), PAD.top); ctx.lineTo(xScale(d), PAD.top + plotH); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Y labels
+  ctx.font = '10px "IBM Plex Mono"';
+  ctx.fillStyle = '#2e3a28';
+  ctx.textAlign = 'right';
+  [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5].forEach(p => {
+    if (p > maxPrice) return;
+    ctx.fillText('$' + p.toFixed(2), PAD.left - 8, yScale(p) + 4);
+  });
+
+  // X labels
+  ctx.fillStyle = '#2e3a28';
+  ctx.textAlign = 'center';
+  for (let d = 0; d <= maxDays; d += 5) {
+    ctx.fillText('Day ' + d, xScale(d), PAD.top + plotH + 18);
+  }
+
+  // TODAY line
+  const avgElapsed = shown.reduce((a, t) => a + t.daysElapsed, 0) / shown.length;
+  const todayX = xScale(avgElapsed);
+  ctx.save();
+  ctx.strokeStyle = '#ffffff18';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 5]);
+  ctx.beginPath(); ctx.moveTo(todayX, PAD.top); ctx.lineTo(todayX, PAD.top + plotH); ctx.stroke();
+  ctx.restore();
+  ctx.font = '500 9px "IBM Plex Mono"';
+  ctx.fillStyle = '#5a6a50';
+  ctx.textAlign = 'center';
+  ctx.fillText('TODAY', todayX, PAD.top - 10);
+  ctx.fillText('â†“', todayX, PAD.top - 2);
+
+  // Draw each trade
+  shown.forEach(trade => {
+    const { sellPrice, livePrice, btcTarget, closeZone, totalDays, daysElapsed, color, urgent } = trade;
+
+    // BTC target dashed line
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = color + '55';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PAD.left, yScale(btcTarget)); ctx.lineTo(PAD.left + plotW, yScale(btcTarget)); ctx.stroke();
+    ctx.restore();
+
+    // Close zone line
+    ctx.save();
+    ctx.setLineDash([2, 6]);
+    ctx.strokeStyle = '#f0a83066';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PAD.left, yScale(closeZone)); ctx.lineTo(PAD.left + plotW, yScale(closeZone)); ctx.stroke();
+    ctx.restore();
+
+    // Shade between closeZone and btcTarget if single trade
+    if (shown.length === 1) {
+      ctx.fillStyle = '#f0a83010';
+      ctx.fillRect(PAD.left, yScale(closeZone), plotW, yScale(btcTarget) - yScale(closeZone));
+    }
+
+    // Urgent flash zone â€” shade from today to close-early crossing
+    if (urgent && shown.length > 1) {
+      const closeDay = dayForPrice(sellPrice, totalDays, closeZone);
+      if (daysElapsed >= closeDay) {
+        // Already past close zone â€” shade red from today to BTC day
+        const btcDay = dayForPrice(sellPrice, totalDays, btcTarget);
+        ctx.fillStyle = '#e0703008';
+        ctx.fillRect(xScale(daysElapsed), PAD.top, xScale(btcDay) - xScale(daysElapsed), plotH);
+      }
+    }
+
+    // Decay curve
+    ctx.save();
+    ctx.lineWidth = shown.length === 1 ? 2.5 : 2;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = urgent && shown.length > 1 ? 1 : (shown.length === 1 ? 1 : 0.8);
+    ctx.beginPath();
+    for (let d = 0; d <= totalDays; d += 0.2) {
+      const x = xScale(d);
+      const y = yScale(decayPrice(sellPrice, totalDays, d));
+      d === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // ---- LIVE PRICE MARKER ----
+    // Find where the curve crosses live price
+    const liveDay = dayForPrice(sellPrice, totalDays, livePrice);
+
+    // Vertical drop from live price to today line
+    if (shown.length === 1) {
+      ctx.save();
+      ctx.strokeStyle = '#ffffff30';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      ctx.moveTo(xScale(daysElapsed), yScale(livePrice));
+      ctx.lineTo(xScale(daysElapsed), yScale(btcTarget));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Live price diamond marker on curve
+    const lpX = xScale(daysElapsed);
+    const lpY = yScale(livePrice);
+    ctx.save();
+    ctx.translate(lpX, lpY);
+    ctx.rotate(Math.PI / 4);
+    const ds = urgent ? 8 : 6;
+    ctx.fillStyle = urgent ? '#ff4422' : color;
+    ctx.strokeStyle = '#0e1209';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-ds/2, -ds/2, ds, ds);
+    ctx.strokeRect(-ds/2, -ds/2, ds, ds);
+    ctx.restore();
+
+    // Live price label
+    ctx.font = urgent ? '600 10px "IBM Plex Mono"' : '500 9px "IBM Plex Mono"';
+    ctx.fillStyle = urgent ? '#ff6644' : color;
+    ctx.textAlign = shown.length === 1 ? 'left' : 'left';
+    const labelX = lpX + 10;
+    const labelY = lpY + 4;
+    if (shown.length === 1 || urgent) {
+      ctx.fillText(`$${livePrice.toFixed(3)} NOW`, labelX, labelY);
+    }
+
+    // BTC target label on right
+    if (shown.length <= 2) {
+      ctx.font = '9px "IBM Plex Mono"';
+      ctx.fillStyle = color + 'aa';
+      ctx.textAlign = 'left';
+      ctx.fillText(`BTC $${btcTarget.toFixed(2)}`, PAD.left + plotW + 6, yScale(btcTarget) + 4);
+    }
+
+    // Close zone label (single view)
+    if (shown.length === 1) {
+      ctx.font = '9px "IBM Plex Mono"';
+      ctx.fillStyle = '#f0a830aa';
+      ctx.textAlign = 'left';
+      ctx.fillText(`close early $${closeZone.toFixed(2)}`, PAD.left + plotW + 6, yScale(closeZone) + 4);
+
+      // Sell label
+      ctx.font = '600 10px "IBM Plex Mono"';
+      ctx.fillStyle = color;
+      ctx.textAlign = 'left';
+      ctx.fillText(`$${sellPrice.toFixed(2)} sold`, xScale(0) + 10, yScale(sellPrice) + 4);
+
+      // Annotate the crawl zone
+      const btcDay = dayForPrice(sellPrice, totalDays, btcTarget);
+      const closeDay = dayForPrice(sellPrice, totalDays, closeZone);
+      if (closeDay < btcDay) {
+        const midX = xScale((closeDay + btcDay) / 2);
+        const midY = yScale((closeZone + btcTarget) / 2);
+        ctx.font = '8px "IBM Plex Mono"';
+        ctx.fillStyle = '#f0a83066';
+        ctx.textAlign = 'center';
+        ctx.fillText('slow crawl â€” not worth waiting', midX, midY - 10);
+      }
+
+      // Shade the "already past" zone (sold to today)
+      ctx.fillStyle = '#ffffff04';
+      ctx.fillRect(PAD.left, PAD.top, xScale(daysElapsed) - PAD.left, plotH);
+      ctx.font = '8px "IBM Plex Mono"';
+      ctx.fillStyle = '#3a4535';
+      ctx.textAlign = 'center';
+      ctx.fillText('elapsed', (PAD.left + xScale(daysElapsed)) / 2, PAD.top + plotH - 8);
+
+      // Gap annotation â€” from live price to BTC target
+      const gapTop = yScale(livePrice);
+      const gapBot = yScale(btcTarget);
+      const gapX = xScale(daysElapsed) - 20;
+      ctx.strokeStyle = '#f0a83066';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(gapX, gapTop); ctx.lineTo(gapX, gapBot); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(gapX - 3, gapTop); ctx.lineTo(gapX + 3, gapTop); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(gapX - 3, gapBot); ctx.lineTo(gapX + 3, gapBot); ctx.stroke();
+
+      const gap = livePrice - btcTarget;
+      ctx.font = '8px "IBM Plex Mono"';
+      ctx.fillStyle = '#f0a830aa';
+      ctx.textAlign = 'right';
+      ctx.fillText(`$${gap.toFixed(2)} left`, gapX - 5, (gapTop + gapBot) / 2 + 4);
+    }
+
+    // Start dot
+    ctx.beginPath();
+    ctx.arc(xScale(0), yScale(sellPrice), 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  });
+
+  // "ACTION" pulse ring on T2 live marker (all view)
+  if (selectedTrade === 'all') {
+    const t2 = trades[0];
+    const lpX = xScale(t2.daysElapsed);
+    const lpY = yScale(t2.livePrice);
+    ctx.save();
+    ctx.strokeStyle = '#e07030';
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.4;
+    ctx.beginPath();
+    ctx.arc(lpX, lpY, 14, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.2;
+    ctx.beginPath();
+    ctx.arc(lpX, lpY, 20, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Action label for T2
+    ctx.font = '600 9px "IBM Plex Mono"';
+    ctx.fillStyle = '#e07030';
+    ctx.textAlign = 'left';
+    ctx.fillText('âš¡ $0.99 â€” CLOSE NOW', lpX + 24, lpY - 4);
+
+    // Trade labels on right for all view
+    shown.forEach(trade => {
+      ctx.font = '500 9px "IBM Plex Mono"';
+      ctx.fillStyle = trade.color + 'cc';
+      ctx.textAlign = 'left';
+      ctx.fillText(trade.shortLabel + ' BTC $' + trade.btcTarget.toFixed(2), PAD.left + plotW + 6, yScale(trade.btcTarget) + 4);
+    });
+  }
+
+  // Axes
+  ctx.strokeStyle = '#1e2419';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(PAD.left, PAD.top);
+  ctx.lineTo(PAD.left, PAD.top + plotH);
+  ctx.lineTo(PAD.left + plotW, PAD.top + plotH);
+  ctx.stroke();
+}
+
+drawChart();
+</script>
+</body>
+</html>
